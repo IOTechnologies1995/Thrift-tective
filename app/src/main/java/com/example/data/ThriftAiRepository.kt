@@ -7,12 +7,15 @@ import com.example.model.ItemCondition
 import com.example.model.ResellChannel
 import com.example.model.ResellPitchResult
 import com.google.firebase.Firebase
+import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.GenerateContentResponse
 import com.google.firebase.ai.type.Schema
 import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 
@@ -64,7 +67,7 @@ class ThriftAiRepository {
         )
     )
 
-    private val scanModel by lazy {
+    private val scanModelPrimary by lazy {
         Firebase.ai.generativeModel(
             modelName = "gemini-3.8-flash",
             generationConfig = generationConfig {
@@ -74,7 +77,17 @@ class ThriftAiRepository {
         )
     }
 
-    private val pitchModel by lazy {
+    private val scanModelFallback by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-3.5-flash-lite",
+            generationConfig = generationConfig {
+                responseMimeType = "application/json"
+                responseSchema = scanResponseSchema
+            }
+        )
+    }
+
+    private val pitchModelPrimary by lazy {
         Firebase.ai.generativeModel(
             modelName = "gemini-3.8-flash",
             generationConfig = generationConfig {
@@ -82,6 +95,56 @@ class ThriftAiRepository {
                 responseSchema = resellPitchSchema
             }
         )
+    }
+
+    private val pitchModelFallback by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-3.5-flash-lite",
+            generationConfig = generationConfig {
+                responseMimeType = "application/json"
+                responseSchema = resellPitchSchema
+            }
+        )
+    }
+
+    private fun isTransientCapacityError(e: Exception): Boolean {
+        val msg = (e.message ?: e.localizedMessage ?: "").lowercase()
+        return msg.contains("high demand") ||
+            msg.contains("503") ||
+            msg.contains("unavailable") ||
+            msg.contains("overloaded") ||
+            msg.contains("temporarily") ||
+            msg.contains("resource exhausted") ||
+            msg.contains("429")
+    }
+
+    private suspend fun executeWithFallback(
+        primary: GenerativeModel,
+        fallback: GenerativeModel,
+        timeoutMs: Long,
+        block: suspend (GenerativeModel) -> GenerateContentResponse
+    ): GenerateContentResponse {
+        try {
+            return withTimeout(timeoutMs) { block(primary) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!isTransientCapacityError(e)) throw e
+            Log.w(TAG, "Primary model busy (${e.message}); falling back to gemini-3.5-flash-lite")
+        }
+
+        delay(1200L)
+        try {
+            return withTimeout(timeoutMs) { block(fallback) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!isTransientCapacityError(e)) throw e
+            Log.w(TAG, "Fallback model busy (${e.message}); retrying once")
+        }
+
+        delay(1500L)
+        return withTimeout(timeoutMs) { block(fallback) }
     }
 
     suspend fun analyzePhoto(
@@ -106,8 +169,12 @@ class ThriftAiRepository {
                 append("and an optimal searchQuery string for looking up live listings.")
             }
 
-            val response = withTimeout(60_000L) {
-                scanModel.generateContent(
+            val response = executeWithFallback(
+                primary = scanModelPrimary,
+                fallback = scanModelFallback,
+                timeoutMs = 55_000L
+            ) { model ->
+                model.generateContent(
                     content {
                         image(bitmap)
                         text(promptText)
@@ -124,7 +191,7 @@ class ThriftAiRepository {
             }
         } catch (e: TimeoutCancellationException) {
             Log.e(TAG, "Photo analysis timed out", e)
-            Result.failure(IllegalStateException("Analysis timed out after 60 seconds. Please check your connection and try again."))
+            Result.failure(IllegalStateException("Analysis timed out. Please check your connection and try again."))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -142,8 +209,12 @@ class ThriftAiRepository {
                 append("marketplace price ranges (eBay, Amazon, Facebook Marketplace), and search query.")
             }
 
-            val response = withTimeout(45_000L) {
-                scanModel.generateContent(promptText)
+            val response = executeWithFallback(
+                primary = scanModelPrimary,
+                fallback = scanModelFallback,
+                timeoutMs = 45_000L
+            ) { model ->
+                model.generateContent(promptText)
             }
 
             val jsonText = response.text ?: throw IllegalStateException("AI estimator returned an empty response.")
@@ -182,8 +253,12 @@ class ThriftAiRepository {
                 append("Generate a punchy title, honest buyer-friendly description, and tactical negotiation tip tailored to ${channel.label}.")
             }
 
-            val response = withTimeout(45_000L) {
-                pitchModel.generateContent(prompt)
+            val response = executeWithFallback(
+                primary = pitchModelPrimary,
+                fallback = pitchModelFallback,
+                timeoutMs = 45_000L
+            ) { model ->
+                model.generateContent(prompt)
             }
 
             val jsonText = response.text ?: throw IllegalStateException("AI listing assistant returned an empty response.")
