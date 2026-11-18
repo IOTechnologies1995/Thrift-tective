@@ -75,7 +75,7 @@ fun attemptAutoSignIn(
         return
     }
     val clientId = try {
-        context.getString(R.string.default_web_client_id)
+        context.resources.getIdentifier("default_web_client_id", "string", context.packageName).takeIf { it != 0 }?.let(context::getString) ?: throw IllegalStateException("Google Sign-In configuration missing: default_web_client_id not found")
     } catch (_: Exception) {
         onUnauthenticated()
         return
@@ -115,7 +115,7 @@ fun onGoogleSignInClicked(
     onAuthCancelled: () -> Unit = {}
 ) {
     val clientId = try {
-        context.getString(R.string.default_web_client_id)
+        context.resources.getIdentifier("default_web_client_id", "string", context.packageName).takeIf { it != 0 }?.let(context::getString) ?: throw IllegalStateException("Google Sign-In configuration missing: default_web_client_id not found")
     } catch (_: Exception) {
         onAuthError("Google Sign-In configuration missing: default_web_client_id not found.")
         return
