@@ -1,0 +1,121 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCondition(condition) {
+      return condition in ['MINT', 'EXCELLENT', 'GOOD', 'FAIR', 'PARTS'];
+    }
+
+    function isValidChannel(channel) {
+      return channel in ['SECOND_HAND', 'EBAY', 'YARD_SALE', 'MARKETPLACE'];
+    }
+
+    function isValidStatus(status) {
+      return status in ['APPRAISED', 'LISTED', 'SOLD'];
+    }
+
+    function isValidPrice(value) {
+      return value is number && value >= 0 && value <= 1000000;
+    }
+
+    function isValidThriftFind(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.itemName is string && data.itemName.size() >= 1 && data.itemName.size() <= 140 &&
+             data.makerOrBrand is string && data.makerOrBrand.size() >= 1 && data.makerOrBrand.size() <= 120 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.eraOrYear is string && data.eraOrYear.size() <= 80 &&
+             data.originCountry is string && data.originCountry.size() <= 80 &&
+             data.materials is string && data.materials.size() <= 200 &&
+             data.dimensionsOrSpecs is string && data.dimensionsOrSpecs.size() <= 300 &&
+             data.identifyingFeatures is string && data.identifyingFeatures.size() <= 500 &&
+             data.rarityLevel is string && data.rarityLevel.size() >= 1 && data.rarityLevel.size() <= 40 &&
+             data.confidenceNote is string && data.confidenceNote.size() <= 300 &&
+             isValidPrice(data.estimatedValueLow) &&
+             isValidPrice(data.estimatedValueMid) &&
+             isValidPrice(data.estimatedValueHigh) &&
+             data.searchQuery is string && data.searchQuery.size() >= 1 && data.searchQuery.size() <= 140 &&
+             data.ebayPriceRange is string && data.ebayPriceRange.size() <= 60 &&
+             data.amazonPriceRange is string && data.amazonPriceRange.size() <= 60 &&
+             data.fbMarketplacePriceRange is string && data.fbMarketplacePriceRange.size() <= 60 &&
+             isValidCondition(data.condition) &&
+             isValidChannel(data.resellChannel) &&
+             isValidPrice(data.recommendedAskPrice) &&
+             isValidPrice(data.purchaseCost) &&
+             isValidStatus(data.status) &&
+             data.notes is string && data.notes.size() <= 500 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function allowedFindKeys() {
+      return [
+        'userId', 'itemName', 'makerOrBrand', 'category', 'eraOrYear',
+        'originCountry', 'materials', 'dimensionsOrSpecs', 'identifyingFeatures',
+        'rarityLevel', 'confidenceNote', 'estimatedValueLow', 'estimatedValueMid',
+        'estimatedValueHigh', 'searchQuery', 'ebayPriceRange', 'amazonPriceRange',
+        'fbMarketplacePriceRange', 'condition', 'resellChannel',
+        'recommendedAskPrice', 'purchaseCost', 'status', 'notes',
+        'createdAt', 'updatedAt'
+      ];
+    }
+
+    match /users/{userId}/finds/{findId} {
+      allow get: if isOwner(userId) && isValidId(findId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(findId) &&
+                       incoming().keys().hasAll(allowedFindKeys()) &&
+                       incoming().keys().hasOnly(allowedFindKeys()) &&
+                       isValidThriftFind(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(findId) &&
+                       isValidThriftFind(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       existing().status != 'SOLD' &&
+                       (
+                         // Action 1: Update reselling pricing/channel/condition/cost
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'condition', 'resellChannel', 'recommendedAskPrice', 'purchaseCost', 'updatedAt'
+                         ]) ||
+                         // Action 2: Update status (APPRAISED / LISTED / SOLD)
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'status', 'updatedAt'
+                         ]) ||
+                         // Action 3: Update user notes
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'notes', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(findId);
+    }
+  }
+}

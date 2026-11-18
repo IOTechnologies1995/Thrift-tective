@@ -1,0 +1,6 @@
+{
+  "name": "Thrift-tective",
+  "description": "Scan thrift and vintage finds with your camera to identify makers, estimate value, compare marketplace listings, and get condition-based reselling price recommendations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

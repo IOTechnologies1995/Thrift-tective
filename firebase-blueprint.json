@@ -1,0 +1,156 @@
+{
+  "entities": {
+    "ThriftFind": {
+      "title": "ThriftFind",
+      "description": "An analyzed thrift or vintage item with maker details, estimated market values, marketplace price ranges, and condition-based reselling plan.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the owner."
+        },
+        "itemName": {
+          "type": "string",
+          "description": "Identified item name or model."
+        },
+        "makerOrBrand": {
+          "type": "string",
+          "description": "Manufacturer, brand, designer, or maker."
+        },
+        "category": {
+          "type": "string",
+          "description": "Product category such as Kitchenware, Electronics, Apparel, or Collectibles."
+        },
+        "eraOrYear": {
+          "type": "string",
+          "description": "Estimated decade or year of production."
+        },
+        "originCountry": {
+          "type": "string",
+          "description": "Country or region of manufacture."
+        },
+        "materials": {
+          "type": "string",
+          "description": "Primary materials and construction details."
+        },
+        "dimensionsOrSpecs": {
+          "type": "string",
+          "description": "Standard specifications, sizing, or model details."
+        },
+        "identifyingFeatures": {
+          "type": "string",
+          "description": "Visual hallmarks, stamps, markings, or distinguishing details."
+        },
+        "rarityLevel": {
+          "type": "string",
+          "description": "Estimated scarcity rating."
+        },
+        "confidenceNote": {
+          "type": "string",
+          "description": "Appraisal confidence notes and verification tips."
+        },
+        "estimatedValueLow": {
+          "type": "number",
+          "description": "Low-end estimated value in USD."
+        },
+        "estimatedValueMid": {
+          "type": "number",
+          "description": "Typical fair market value in USD."
+        },
+        "estimatedValueHigh": {
+          "type": "number",
+          "description": "High-end collector value in USD."
+        },
+        "searchQuery": {
+          "type": "string",
+          "description": "Optimized search keywords for marketplace listing lookups."
+        },
+        "ebayPriceRange": {
+          "type": "string",
+          "description": "Typical eBay price range summary."
+        },
+        "amazonPriceRange": {
+          "type": "string",
+          "description": "Typical Amazon price range summary."
+        },
+        "fbMarketplacePriceRange": {
+          "type": "string",
+          "description": "Typical Facebook Marketplace price range summary."
+        },
+        "condition": {
+          "type": "string",
+          "enum": ["MINT", "EXCELLENT", "GOOD", "FAIR", "PARTS"],
+          "description": "Item physical condition grade."
+        },
+        "resellChannel": {
+          "type": "string",
+          "enum": ["SECOND_HAND", "EBAY", "YARD_SALE", "MARKETPLACE"],
+          "description": "Target reselling channel."
+        },
+        "recommendedAskPrice": {
+          "type": "number",
+          "description": "Recommended asking price in USD for the selected channel and condition."
+        },
+        "purchaseCost": {
+          "type": "number",
+          "description": "Optional thrift purchase cost in USD."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["APPRAISED", "LISTED", "SOLD"],
+          "description": "Lifecycle status of the find."
+        },
+        "notes": {
+          "type": "string",
+          "description": "User notes or generated listing summary."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() at creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on writes."
+        }
+      },
+      "required": [
+        "userId",
+        "itemName",
+        "makerOrBrand",
+        "category",
+        "eraOrYear",
+        "originCountry",
+        "materials",
+        "dimensionsOrSpecs",
+        "identifyingFeatures",
+        "rarityLevel",
+        "confidenceNote",
+        "estimatedValueLow",
+        "estimatedValueMid",
+        "estimatedValueHigh",
+        "searchQuery",
+        "ebayPriceRange",
+        "amazonPriceRange",
+        "fbMarketplacePriceRange",
+        "condition",
+        "resellChannel",
+        "recommendedAskPrice",
+        "purchaseCost",
+        "status",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/finds/{findId}": {
+      "schema": {
+        "$ref": "#/entities/ThriftFind"
+      },
+      "description": "User-owned collection of scanned thrift finds, valuations, and reselling plans."
+    }
+  }
+}

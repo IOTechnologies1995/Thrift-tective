@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">Thrift-tective</string>
+    <string name="app_tagline">Vintage &amp; Thrift Field Detective</string>
+    <string name="nav_scan">Scan</string>
+    <string name="nav_resell">Resell</string>
+    <string name="nav_vault">Vault</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="sign_out">Sign out</string>
+    <string name="take_photo">Take Photo</string>
+    <string name="pick_photo">Pick Photo</string>
+    <string name="analyze_item">Analyze Find</string>
+    <string name="save_to_vault">Save to Vault</string>
+    <string name="open_in_resell">Price in Resell Tool</string>
+    <string name="cd_hero_illustration">Illustrated collection of vintage thrift finds including a ceramic vase, film camera, brass compass, and magnifying glass</string>
+    <string name="cd_empty_vault">Illustrated vintage collector notebook, magnifying glass, and blank price tag</string>
+    <string name="cd_scanned_item_photo">Scanned thrift item photograph</string>
+    <string name="cd_account_menu">Account and sign out</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_delete_find">Delete saved find</string>
+    <string name="cd_copy_listing">Copy generated listing text</string>
+</resources>
