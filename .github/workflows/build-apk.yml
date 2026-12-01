@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 jobs:
-  build-debug-apk:
+  build-axis-apk:
     runs-on: ubuntu-latest
 
     steps:
@@ -72,19 +72,20 @@ jobs:
               raise SystemExit("Firebase configuration package mismatch: " + expected)
           PY
 
-      - name: Build Debug APK
-        run: gradle :app:assembleDebug --no-daemon --console=plain -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8"
+      - name: Build AXIS APK
+        run: gradle :app:assembleAxis --no-daemon --console=plain -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8"
 
-      - name: Upload Debug APK
+      - name: Upload AXIS APK
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ github.event.repository.name }}-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: ${{ github.event.repository.name }}-axis-apk
+          path: app/build/outputs/apk/axis/*.apk
           if-no-files-found: error
           retention-days: 30
 
       - name: Publish APK for AXIS
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "alpha-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" app/build/outputs/apk/debug/*.apk --target "$GITHUB_SHA" --title "${GITHUB_REPOSITORY##*/} Alpha ${GITHUB_RUN_NUMBER}" --prerelease --notes "Experimental debug APK with configured persistent signing."
+          gh release create "alpha-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" app/build/outputs/apk/axis/*.apk --target "$GITHUB_SHA" --title "${GITHUB_REPOSITORY##*/} Alpha ${GITHUB_RUN_NUMBER}" --prerelease --notes "AXIS APK with configured persistent signing."
