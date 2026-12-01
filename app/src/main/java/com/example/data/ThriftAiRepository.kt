@@ -69,7 +69,7 @@ class ThriftAiRepository {
 
     private val scanModelPrimary by lazy {
         Firebase.ai.generativeModel(
-            modelName = "gemini-3.8-flash",
+            modelName = "gemini-3.5-flash-lite",
             generationConfig = generationConfig {
                 responseMimeType = "application/json"
                 responseSchema = scanResponseSchema
@@ -79,7 +79,7 @@ class ThriftAiRepository {
 
     private val scanModelFallback by lazy {
         Firebase.ai.generativeModel(
-            modelName = "gemini-3.5-flash-lite",
+            modelName = "gemini-3.8-flash",
             generationConfig = generationConfig {
                 responseMimeType = "application/json"
                 responseSchema = scanResponseSchema
@@ -89,7 +89,7 @@ class ThriftAiRepository {
 
     private val pitchModelPrimary by lazy {
         Firebase.ai.generativeModel(
-            modelName = "gemini-3.8-flash",
+            modelName = "gemini-3.5-flash-lite",
             generationConfig = generationConfig {
                 responseMimeType = "application/json"
                 responseSchema = resellPitchSchema
@@ -99,7 +99,7 @@ class ThriftAiRepository {
 
     private val pitchModelFallback by lazy {
         Firebase.ai.generativeModel(
-            modelName = "gemini-3.5-flash-lite",
+            modelName = "gemini-3.8-flash",
             generationConfig = generationConfig {
                 responseMimeType = "application/json"
                 responseSchema = resellPitchSchema
@@ -115,7 +115,9 @@ class ThriftAiRepository {
             msg.contains("overloaded") ||
             msg.contains("temporarily") ||
             msg.contains("resource exhausted") ||
-            msg.contains("429")
+            msg.contains("429") || msg.contains("quota") ||
+            msg.contains("resource_exhausted") || msg.contains("too many requests") ||
+            msg.contains("timed out") || msg.contains("timeout")
     }
 
     private suspend fun executeWithFallback(
@@ -125,25 +127,16 @@ class ThriftAiRepository {
         block: suspend (GenerativeModel) -> GenerateContentResponse
     ): GenerateContentResponse {
         try {
-            return withTimeout(timeoutMs) { block(primary) }
+            return withTimeout(minOf(timeoutMs, 30_000L)) { block(primary) }
+        } catch (e: TimeoutCancellationException) {
+            Log.w(TAG, "Primary model timed out; trying advanced fallback.")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             if (!isTransientCapacityError(e)) throw e
-            Log.w(TAG, "Primary model busy (${e.message}); falling back to gemini-3.5-flash-lite")
+            Log.w(TAG, "Primary model unavailable; trying advanced fallback.")
         }
-
-        delay(1200L)
-        try {
-            return withTimeout(timeoutMs) { block(fallback) }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            if (!isTransientCapacityError(e)) throw e
-            Log.w(TAG, "Fallback model busy (${e.message}); retrying once")
-        }
-
-        delay(1500L)
+        delay(800L)
         return withTimeout(timeoutMs) { block(fallback) }
     }
 
